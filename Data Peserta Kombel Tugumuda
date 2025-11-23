@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Data Peserta TUGUMUDA 2025</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); padding: 20px; }
+        .indie-gradient { background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%); }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="indie-gradient text-white p-8 shadow-lg">
+        <div class="max-w-7xl mx-auto">
+            <h1 class="text-4xl font-bold tracking-tight mb-2">Webinar TUGUMUDA 2025</h1>
+            <p class="text-indigo-100 text-lg">Transformasi Guru Unggul dan Berbudaya - Dinas Pendidikan Kota Semarang</p>
+            <div class="mt-6">
+                <label class="bg-white text-indigo-600 px-4 py-2 rounded-lg cursor-pointer font-semibold hover:bg-indigo-50 transition shadow-md">
+                    📂 Upload File CSV Data Peserta
+                    <input type="file" id="uploadCsv" accept=".csv" class="hidden">
+                </label>
+                <p class="text-xs mt-2 text-indigo-200">*Upload file .csv dari Excel Anda untuk generate laporan otomatis</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto p-8">
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="card border-l-4 border-indigo-500">
+                <h3 class="text-slate-500 text-sm font-medium uppercase">Total Peserta</h3>
+                <p class="text-4xl font-bold mt-2" id="totalParticipants">-</p>
+            </div>
+            <div class="card border-l-4 border-purple-500">
+                <h3 class="text-slate-500 text-sm font-medium uppercase">Jenjang Terbanyak</h3>
+                <p class="text-2xl font-bold mt-2" id="topJenjang">-</p>
+            </div>
+            <div class="card border-l-4 border-pink-500">
+                <h3 class="text-slate-500 text-sm font-medium uppercase">Dominasi Wilayah</h3>
+                <p class="text-2xl font-bold mt-2" id="topCity">-</p>
+            </div>
+            <div class="card border-l-4 border-orange-500">
+                <h3 class="text-slate-500 text-sm font-medium uppercase">Sebaran Provinsi</h3>
+                <p class="text-2xl font-bold mt-2" id="totalProv">-</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            <div class="card">
+                <h3 class="text-xl font-bold mb-4 text-slate-700">Distribusi Peserta per Jenjang</h3>
+                <canvas id="jenjangChart"></canvas>
+            </div>
+            <div class="card">
+                <h3 class="text-xl font-bold mb-4 text-slate-700">Top 5 Asal Kota/Kabupaten</h3>
+                <canvas id="cityChart"></canvas>
+            </div>
+        </div>
+
+        <div class="card mb-8 bg-indigo-50 border border-indigo-100">
+            <h3 class="text-xl font-bold mb-2 text-indigo-800">💡 Insight Strategis</h3>
+            <p class="text-slate-700 leading-relaxed">
+                Data menunjukkan partisipasi yang sangat kuat dari sektor Pendidikan Dasar (SD), yang menjadi fondasi utama transformasi pendidikan. 
+                Meskipun berpusat di Semarang, kehadiran peserta dari lintas provinsi menandakan skalabilitas program ini untuk diadopsi sebagai model nasional.
+                Otomatisasi data ini membuktikan kesiapan panitia dalam mengelola <i>Big Data</i> pendidikan.
+            </p>
+        </div>
+
+        <div class="card overflow-hidden">
+            <h3 class="text-xl font-bold mb-4 text-slate-700">Preview Data (Top 10)</h3>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-left text-sm">
+                    <thead class="bg-slate-100 text-slate-600 uppercase font-semibold">
+                        <tr>
+                            <th class="px-4 py-3">Jenjang</th>
+                            <th class="px-4 py-3">Nama</th>
+                            <th class="px-4 py-3">Sekolah</th>
+                            <th class="px-4 py-3">Kota/Kabupaten</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody" class="divide-y divide-slate-200">
+                        <tr><td colspan="4" class="px-4 py-4 text-center text-slate-500">Upload file CSV untuk melihat data</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <footer class="text-center py-8 text-slate-400 text-sm">
+        &copy; 2025 Dinas Pendidikan Kota Semarang | TUGUMUDA Dashboard
+    </footer>
+
+    <script>
+        const uploadInput = document.getElementById('uploadCsv');
+        let jenjangChartInstance = null;
+        let cityChartInstance = null;
+
+        uploadInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    processData(results.data);
+                }
+            });
+        });
+
+        function processData(data) {
+            // 1. Basic Stats
+            document.getElementById('totalParticipants').innerText = data.length.toLocaleString('id-ID');
+
+            // 2. Process Jenjang
+            const jenjangCounts = {};
+            const cityCounts = {};
+            const provCounts = new Set();
+
+            data.forEach(row => {
+                // Normalisasi Jenjang
+                let j = row['Jenjang'] || row['jenjang'] || 'Lainnya';
+                j = j.trim().toUpperCase();
+                jenjangCounts[j] = (jenjangCounts[j] || 0) + 1;
+
+                // Normalisasi Kota
+                let c = row['Kota/Kabupaten'] || row['kota/kabupaten'] || 'Unknown';
+                c = c.trim();
+                // Simple cleanup for Kota names if needed
+                cityCounts[c] = (cityCounts[c] || 0) + 1;
+
+                // Provinsi
+                let p = row['PROVINSI'] || row['provinsi'];
+                if(p) provCounts.add(p.trim().toUpperCase());
+            });
+
+            // Update Cards
+            const sortedJenjang = Object.entries(jenjangCounts).sort((a,b) => b[1] - a[1]);
+            const sortedCity = Object.entries(cityCounts).sort((a,b) => b[1] - a[1]);
+
+            document.getElementById('topJenjang').innerText = sortedJenjang[0][0];
+            document.getElementById('topCity').innerText = sortedCity[0][0];
+            document.getElementById('totalProv').innerText = provCounts.size + " Provinsi";
+
+            // 3. Update Charts
+            updateCharts(sortedJenjang, sortedCity);
+
+            // 4. Update Table
+            updateTable(data.slice(0, 10));
+        }
+
+        function updateCharts(jenjangData, cityData) {
+            const ctxJenjang = document.getElementById('jenjangChart').getContext('2d');
+            const ctxCity = document.getElementById('cityChart').getContext('2d');
+
+            if(jenjangChartInstance) jenjangChartInstance.destroy();
+            if(cityChartInstance) cityChartInstance.destroy();
+
+            // Jenjang Bar Chart
+            jenjangChartInstance = new Chart(ctxJenjang, {
+                type: 'bar',
+                data: {
+                    labels: jenjangData.map(d => d[0]),
+                    datasets: [{
+                        label: 'Jumlah Peserta',
+                        data: jenjangData.map(d => d[1]),
+                        backgroundColor: '#6366f1',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            // City Pie/Doughnut Chart (Top 5 + Others)
+            let top5City = cityData.slice(0, 5);
+            let othersCount = cityData.slice(5).reduce((a, b) => a + b[1], 0);
+            if (othersCount > 0) top5City.push(['Lainnya', othersCount]);
+
+            cityChartInstance = new Chart(ctxCity, {
+                type: 'doughnut',
+                data: {
+                    labels: top5City.map(d => d[0]),
+                    datasets: [{
+                        data: top5City.map(d => d[1]),
+                        backgroundColor: [
+                            '#4f46e5', '#8b5cf6', '#ec4899', '#f97316', '#eab308', '#cbd5e1'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'right' } }
+                }
+            });
+        }
+
+        function updateTable(rows) {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            rows.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-medium text-indigo-600">${row['Jenjang'] || '-'}</td>
+                    <td class="px-4 py-3 font-semibold">${row['Nama'] || '-'}</td>
+                    <td class="px-4 py-3 text-slate-500">${row['Sekolah'] || '-'}</td>
+                    <td class="px-4 py-3 text-slate-500">${row['Kota/Kabupaten'] || '-'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>
